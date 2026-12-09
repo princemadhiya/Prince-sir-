@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prince Sir CRM Dashboard</title>
+<style>
+:root{--bg:#090b10;--panel:#141923;--line:#2b3444;--gold:#e8bd59;--muted:#9aa4b5;--green:#43c58a}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#101522,#080a0e);color:#f4f6fa;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:20px 14px 40px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
+.brand{font-weight:850;color:var(--gold);font-size:22px}.sub,.muted{color:var(--muted);font-size:12px;margin-top:4px}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:750;background:var(--gold);color:#17130a;cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}
+.k{color:var(--muted);font-size:12px}.v{font-size:27px;font-weight:850;margin-top:6px}.gold{color:var(--gold)}.green{color:var(--green)}
+.panel{margin-top:14px}h2{font-size:16px;margin:0 0 12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+table{width:100%;border-collapse:collapse;min-width:440px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted)}
+.tablewrap{overflow:auto}.status{font-size:12px;color:var(--muted);margin-top:12px}.error{color:#ff9999}.empty{color:var(--muted);padding:14px 0;font-size:13px}
+@media(max-width:620px){.cards{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.v{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="head">
+  <div><div class="brand">PRINCE SIR · CRM</div><div class="sub">Website Visitors & Telegram Clicks</div></div>
+  <button id="refresh">Refresh Data</button>
+ </div>
+ <div class="cards">
+  <div class="card"><div class="k">Total Visitors</div><div class="v" id="visitors">—</div></div>
+  <div class="card"><div class="k">Page Views</div><div class="v gold" id="views">—</div></div>
+  <div class="card"><div class="k">Telegram Clicks</div><div class="v green" id="clicks">—</div></div>
+  <div class="card"><div class="k">Last 7 Days Events</div><div class="v" id="week">—</div></div>
+  <div class="card"><div class="k">Approved Telegram Joins (manual)</div><div class="v" id="approvedJoins">0</div><div class="sub">आप खुद approved संख्या दर्ज करें</div></div>
+ </div>
+ <div class="two">
+  <section class="panel"><h2>Campaign Summary</h2><div class="tablewrap"><table><thead><tr><th>Campaign</th><th>Page Views</th><th>Telegram Clicks</th></tr></thead><tbody id="campaigns"></tbody></table></div><div class="empty" id="campaignEmpty" hidden>अभी campaign data नहीं है।</div></section>
+  <section class="panel"><h2>Recent Activity</h2><div class="tablewrap"><table><thead><tr><th>Event</th><th>Campaign</th><th>Time</th></tr></thead><tbody id="recent"></tbody></table></div><div class="empty" id="recentEmpty" hidden>अभी कोई activity नहीं है।</div></section>
+ </div>
+ <section class="panel">
+  <h2>Approved Telegram Joins दर्ज करें</h2>
+  <div class="sub">Telegram में जिन लोगों की Join Request आपने approve की है, उनकी कुल संख्या यहाँ लिखकर Save करें।</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
+   <input id="approvedInput" type="number" min="0" step="1" inputmode="numeric" style="max-width:180px;background:#0c111a;color:white;border:1px solid #2b3444;border-radius:10px;padding:12px;font:inherit" aria-label="Approved Telegram joins" />
+   <button id="saveApproved" type="button">Save Approved Joins</button>
+  </div>
+  <div class="sub" id="approvedStatus">यह संख्या इसी मोबाइल/ब्राउज़र में सेव होगी।</div>
+ </section>
+ <div class="status" id="status">Data load करने के लिए Refresh Data दबाएँ।</div>
+ <div class="panel muted">ध्यान दें: यह dashboard केवल Website Page Views और Telegram Button Clicks दिखाता है। Telegram Join Request approval और Meta Ads की वास्तविक Lead संख्या अपने आप नहीं मिलती; उन्हें अलग से verify करना होगा। यह dashboard visitor IDs या व्यक्तिगत visitor details नहीं दिखाता।</div>
+</div>
+<script>
+const SUPABASE_URL = "https://uqwplwnuymrowajwgnwf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_8uX19K53OHgUrVNeFXrSnQ_g58yWMM4";
+const $ = id => document.getElementById(id);
+function fmtDate(v){try{return new Date(v).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}catch(e){return v||'—'}}
+function cell(row, value){const td=document.createElement('td');td.textContent=value??'—';row.appendChild(td)}
+async function load(){
+ $('status').textContent='Data load हो रहा है…';$('status').className='status';
+ $('refresh').disabled=true;
+ try{
+  const res=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_crm_dashboard',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY},
+   body:'{}'
+  });
+  if(!res.ok){const t=await res.text();throw new Error('Supabase error '+res.status+': '+t)}
+  const d=await res.json();
+  $('visitors').textContent=d.total_visitors??0;
+  $('views').textContent=d.page_views??0;
+  $('clicks').textContent=d.telegram_clicks??0;
+  $('week').textContent=d.last_7_days_events??0;
+  $('campaigns').replaceChildren();
+  const cs=d.campaigns||[];$('campaignEmpty').hidden=cs.length>0;
+  cs.forEach(c=>{const tr=document.createElement('tr');cell(tr,c.campaign||'(No UTM campaign)');cell(tr,c.page_views);cell(tr,c.telegram_clicks);$('campaigns').appendChild(tr)});
+  $('recent').replaceChildren();
+  const rs=d.recent_events||[];$('recentEmpty').hidden=rs.length>0;
+  rs.forEach(e=>{const tr=document.createElement('tr');cell(tr,e.event_type);cell(tr,e.utm_campaign||'—');cell(tr,fmtDate(e.created_at));$('recent').appendChild(tr)});
+  $('status').textContent='Updated: '+new Date().toLocaleString('en-IN');
+ }catch(e){$('status').textContent='डेटा लोड नहीं हुआ: '+e.message+' — SQL setup पूरा हुआ है या नहीं जाँचें।';$('status').className='status error'}
+ finally{$('refresh').disabled=false}
+}
+const APPROVED_KEY='princeSirApprovedTelegramJoins_v1';
+const savedApproved = Number(localStorage.getItem(APPROVED_KEY) || 0);
+$('approvedJoins').textContent = savedApproved;
+$('approvedInput').value = savedApproved;
+$('saveApproved').addEventListener('click',()=>{
+ const n = Math.max(0, Math.floor(Number($('approvedInput').value) || 0));
+ localStorage.setItem(APPROVED_KEY, String(n));
+ $('approvedJoins').textContent = n;
+ $('approvedInput').value = n;
+ $('approvedStatus').textContent = 'Saved: ' + n + ' approved joins';
+});
+$('refresh').addEventListener('click',load);
+load();
+</script>
+</body>
+</html>
