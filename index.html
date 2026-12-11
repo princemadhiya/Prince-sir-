@@ -216,6 +216,12 @@ h1 {
 </main>
 
 
-
+<script>
+document.getElementById('joinButton').addEventListener('click', function() {
+    if (typeof fbq === 'function') {
+        fbq('trackCustom', 'PrinceSir');
+    }
+});
+</script>
 </body>
 </html>
